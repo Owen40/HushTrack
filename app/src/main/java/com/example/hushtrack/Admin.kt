@@ -45,9 +45,12 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -61,8 +64,6 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.gson.Gson
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.setValue
 import com.google.firebase.firestore.toObject
 import kotlinx.coroutines.launch
 import java.net.URLEncoder
@@ -91,7 +92,7 @@ fun AdminScreen(modifier: Modifier = Modifier, navController: NavController, uid
     ) {
         Scaffold(
             topBar = {
-                TopBar(
+                AdminTopBar(
                     onOpenDrawer = {
                         scope.launch {
                             drawerState.apply {
@@ -106,7 +107,7 @@ fun AdminScreen(modifier: Modifier = Modifier, navController: NavController, uid
                 )
             }
         ) { padding ->
-            AdminScreenContent(modifier = Modifier.padding(padding), navController = navController)
+            AdminScreenContent(modifier = Modifier.padding(padding), navController = navController, authManager = authManager)
         }
     }
 }
@@ -205,7 +206,7 @@ fun AdminDrawerContent(modifier: Modifier = Modifier, navController: NavControll
 }
 
 @Composable
-fun AdminScreenContent(modifier: Modifier = Modifier,navController: NavController) {
+fun AdminScreenContent(modifier: Modifier = Modifier, navController: NavController, authManager: FireBaseAuthManager) {
     val firestore = FirebaseFirestore.getInstance()
 
     val filterOptions = listOf("All", "Pending Review", "Action Taken", "Resolved", "Dismissed")
@@ -217,6 +218,18 @@ fun AdminScreenContent(modifier: Modifier = Modifier,navController: NavControlle
     val filteredReports = remember(selectedFilter, allReports) {
         if (selectedFilter == "All") allReports
         else allReports.filter { it.status == selectedFilter}
+    }
+
+    val phoneNumbers = remember { mutableStateMapOf<String, String>() }
+
+    LaunchedEffect(reports) {
+        reports.forEach { report ->
+            if (!phoneNumbers.containsKey(report.reporter)) {
+                authManager.getUserDetails(report.reporter)?.let {
+                    phoneNumbers[report.reporter] = it.second
+                }
+            }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -238,6 +251,7 @@ fun AdminScreenContent(modifier: Modifier = Modifier,navController: NavControlle
                             null
                         }
                     }
+                    reports.clear()
                     reports.addAll(fetchedReports)
 
                     Log.d("AdminScreen", "Fetched ${fetchedReports.size} reports")
@@ -304,7 +318,10 @@ fun AdminScreenContent(modifier: Modifier = Modifier,navController: NavControlle
         LazyColumn(modifier = Modifier.padding(top = 16.dp)) {
             items(reports) { report ->
                 val reportJson = Uri.encode(Gson().toJson(report))
-                ReportCard(report = report) {
+                ReportCard(
+                    report = report,
+                    phoneNumber = phoneNumbers[report.reporter]
+                ) {
                     Log.d("AdminScreen", "Navigating to manage-report/${report.id}")
                     navController.navigate("manage-report/${report.id}")
                 }

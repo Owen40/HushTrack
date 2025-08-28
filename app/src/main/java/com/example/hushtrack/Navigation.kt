@@ -33,8 +33,8 @@ fun AppNavigation() {
     LaunchedEffect(Unit) {
         val currentUser = FirebaseAuth.getInstance().currentUser
         if (currentUser != null) {
-            val uid = currentUser.uid
-            val userType = authManager.getUserType(uid!!)
+            uid = currentUser.uid
+            userType = authManager.getUserType(uid!!)
 
             Log.d("Navigation", "User is logged in: $uid, UserType: $userType")
 
@@ -162,6 +162,16 @@ fun AppNavigation() {
                 } else (
                     Log.d("Navigation", "Error: reportId is null in manageReportScreen")
                 )
+            }
+            composable("ai_screen") { AiScreen() }
+            composable(
+                "chat/{userId}",
+                arguments = listOf(navArgument("userId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val userId = backStackEntry.arguments?.getString("userId") ?: return@composable
+                val auth = FirebaseAuth.getInstance()
+                val currentUserId = auth.currentUser?.uid ?: ""
+                ChatScreen(chatId = userId, currentUserId = currentUserId)
             }
 //            composable("new-report") {
 //                val context = LocalContext.current

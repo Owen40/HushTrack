@@ -274,6 +274,38 @@ fun ScreenContent(modifier: Modifier = Modifier, uid: String, authManager: FireB
             )
         }
 
+        Spacer(modifier = Modifier.height(10.dp))
+
+        OutlinedButton(
+            onClick = { navController.navigate("ai_screen") },
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.primary
+            ),
+            modifier = Modifier.fillMaxWidth()
+                .height(51.dp),
+        ) {
+            Text(
+                text = "AI Assistant"
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        OutlinedButton(
+            onClick = { navController.navigate("chat/${uid}") },
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.primary
+            ),
+            modifier = Modifier.fillMaxWidth()
+                .height(51.dp),
+        ) {
+            Text(
+                text = "Chat with Admin"
+            )
+        }
+
         Spacer(modifier = Modifier.height(20.dp))
 
         HorizontalDivider()

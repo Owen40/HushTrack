@@ -329,10 +329,25 @@ fun manageReportScreen(navController: NavController, reportId: String/* report: 
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 30.dp)
+                            .padding(bottom = 10.dp)
                             .height(50.dp)
                     ) {
                         Text("Update Report", fontSize = 18.sp)
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    OutlinedButton(
+                        onClick = {
+                            navController.navigate("chat/${report?.reporter}")
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 30.dp)
+                            .height(50.dp)
+                    ) {
+                        Text("Chat with User", fontSize = 18.sp)
                     }
                 }
 

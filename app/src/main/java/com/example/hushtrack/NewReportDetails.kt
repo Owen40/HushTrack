@@ -1,42 +1,28 @@
 package com.example.hushtrack
 
-import android.widget.Toast
+import android.Manifest
 import android.content.Context
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.google.accompanist.permissions.ExperimentalPermissionsApi
+import com.google.accompanist.permissions.rememberMultiplePermissionsState
+import com.google.android.gms.location.LocationServices
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -44,14 +30,40 @@ import kotlinx.coroutines.withContext
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
 @Composable
 fun ClientReportDescScreen(navController: NavController, uid: String, downloadUrl: String, authManager: FireBaseAuthManager, context: Context) {
     var noiseType by remember { mutableStateOf("") }
-    var location by remember { mutableStateOf("") }
+    var location by remember { mutableStateOf<String?>(null) }
     var noiseDescription by remember { mutableStateOf("") }
     var isDropdownExpanded by remember { mutableStateOf(false ) }
     var isSubmitting by remember { mutableStateOf(false) }
+    val localContext = LocalContext.current
+    val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(localContext) }
+
+    val locationPermissionsState = rememberMultiplePermissionsState(
+        permissions = listOf(
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        )
+    )
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        if (permissions.getOrDefault(Manifest.permission.ACCESS_FINE_LOCATION, false)
+            || permissions.getOrDefault(Manifest.permission.ACCESS_COARSE_LOCATION, false)) {
+            fusedLocationClient.lastLocation.addOnSuccessListener { loc ->
+                if (loc != null) {
+                    location = "${loc.latitude}, ${loc.longitude}"
+                } else {
+                    Toast.makeText(context, "Could not get location", Toast.LENGTH_SHORT).show()
+                }
+            }
+        } else {
+            Toast.makeText(context, "Location permission denied", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -137,20 +149,32 @@ fun ClientReportDescScreen(navController: NavController, uid: String, downloadUr
 
             Spacer(modifier = Modifier.height(30.dp))
 
-            Text(text = "Location", color = MaterialTheme.colorScheme.onBackground)
-            OutlinedTextField(
-                colors = TextFieldDefaults.outlinedTextFieldColors(
-                    focusedBorderColor = Color.LightGray,
-                    unfocusedBorderColor = Color.LightGray
-                ),
-                value = location,
-                onValueChange = { location = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp)
-                    .height(120.dp),
-                placeholder = { Text("Enter the location", color = MaterialTheme.colorScheme.onBackground.copy(0.5f))}
-            )
+            Button(onClick = {
+                if (locationPermissionsState.allPermissionsGranted) {
+                    fusedLocationClient.lastLocation.addOnSuccessListener { loc ->
+                        if (loc != null) {
+                            location = "${loc.latitude}, ${loc.longitude}"
+                        } else {
+                            Toast.makeText(context, "Could not get location", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                } else {
+                    launcher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                            Manifest.permission.ACCESS_FINE_LOCATION
+                        )
+                    )
+                }
+            }) {
+                Text("Get Current Location")
+            }
+
+            location?.let {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text("Location: $it", color = MaterialTheme.colorScheme.onBackground)
+            }
+
 
             Spacer(modifier = Modifier.height(30.dp))
 
@@ -173,11 +197,10 @@ fun ClientReportDescScreen(navController: NavController, uid: String, downloadUr
 
             OutlinedButton(
                 onClick = {
-//                    println("Noise Type: $noiseType, Location: $location, Noise Description: $noiseDescription")
                     isSubmitting = true
                     CoroutineScope(Dispatchers.IO).launch {
                         val decodeUrl = URLDecoder.decode(downloadUrl, StandardCharsets.UTF_8.toString())
-                        val success = authManager.uploadReport(uid, noiseType, location, noiseDescription, decodeUrl)
+                        val success = authManager.uploadReport(uid, noiseType, location ?: "Unknown", noiseDescription, decodeUrl)
                         withContext(Dispatchers.Main) {
                             isSubmitting = false
                             if (success) {
@@ -188,7 +211,7 @@ fun ClientReportDescScreen(navController: NavController, uid: String, downloadUr
                         }
                     }
                 },
-                enabled = !isSubmitting,
+                enabled = !isSubmitting && location != null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 30.dp)
